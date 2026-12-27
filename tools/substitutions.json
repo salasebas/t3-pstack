@@ -270,9 +270,15 @@
       "rationale": "Subagent policy: on T3 a routed skill sets a delegate_task brief and role, not an agent type"
     },
     {
+      "files": "^skills/poteto-mode/SKILL\\.md$",
+      "pattern": "**Just do it.** Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking.",
+      "replacement": "**Scope.** Continue reversible local work. Only publish changes, merge, message others, update tickets, or start external jobs when the user authorized that action. A request to implement or keep going grants none of these permissions. Apply these limits to every playbook and pass them to each child.\n\n**Data.** Limit history and connector searches to the task and project. Use the current provider or others the user approved for this project, including for fallbacks and judges. Get explicit permission before sharing a transcript with another provider. If a required reviewer is unavailable under these limits, report the review as blocked.",
+      "rationale": "Apply the same publication and data limits across playbooks and delegated tasks."
+    },
+    {
       "pattern": "**Defaults for every `Task` call.** `run_in_background: true`, agent mode (readonly strips MCP), file pointers not inlined context, and an explicit model per role, Project workers included.",
       "files": "^skills/poteto-mode/SKILL\\.md$",
-      "replacement": "**Defaults for every `delegate_task` call.** `mode: \"async\"`, full tool access (a read-only child gets \"inspect only, change no file\" in its brief), file pointers not inlined context, and an explicit `target` per role.",
+      "replacement": "**Defaults for every `delegate_task` call.** `mode: \"async\"`, file pointers and an explicit `target` per role. Use read-only permissions for reviewers where available. Otherwise isolate reproductions in separate worktrees. For supervised reviews set `runtimeMode: \"approval-required\"`. Keep the source checkout and remotes unchanged during review.",
       "rationale": "Tool actions: Dispatch; Subagent policy (readonly). T3 has no Cursor Projects, so every started agent is a delegate_task child"
     },
     {

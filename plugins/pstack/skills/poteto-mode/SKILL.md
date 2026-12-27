@@ -73,7 +73,9 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Autonomy
 
-**Just do it.** Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking.
+**Scope.** Continue reversible local work. Only publish changes, merge, message others, update tickets, or start external jobs when the user authorized that action. A request to implement or keep going grants none of these permissions. Apply these limits to every playbook and pass them to each child.
+
+**Data.** Limit history and connector searches to the task and project. Use the current provider or others the user approved for this project, including for fallbacks and judges. Get explicit permission before sharing a transcript with another provider. If a required reviewer is unavailable under these limits, report the review as blocked.
 
 **Always pause** for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages.
 
@@ -85,7 +87,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Brief any subagent you spawn directly inside a playbook step as a `poteto-agent`.** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own brief and role. Respect them.
 
-**Defaults for every `delegate_task` call.** `mode: "async"`, full tool access (a read-only child gets "inspect only, change no file" in its brief), file pointers not inlined context, and an explicit `target` per role. `/setup-pstack` writes the model sheet, whose per-role lines override the defaults below and the role models in the routed skills (`arena`, `swarm`, `interrogate`). A role with no line keeps its default. A line of `inherit-parent` or `auto` runs the role on the parent model, so omit `target`. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. If the model sheet has no `# defaults: 3` line, an older setup wrote it. Keep honoring its lines, and tell the user once per session to rerun `/setup-pstack`.
+**Defaults for every `delegate_task` call.** `mode: "async"`, file pointers and an explicit `target` per role. Use read-only permissions for reviewers where available. Otherwise isolate reproductions in separate worktrees. For supervised reviews set `runtimeMode: "approval-required"`. Keep the source checkout and remotes unchanged during review. `/setup-pstack` writes the model sheet, whose per-role lines override the defaults below and the role models in the routed skills (`arena`, `swarm`, `interrogate`). A role with no line keeps its default. A line of `inherit-parent` or `auto` runs the role on the parent model, so omit `target`. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. If the model sheet has no `# defaults: 3` line, an older setup wrote it. Keep honoring its lines, and tell the user once per session to rerun `/setup-pstack`.
 
 - Code, prose, and judgment: each role's entry in [Models](#models).
 - Trivial mechanical edits: the `swarm workers` entry in the **swarm** skill's Models section.
