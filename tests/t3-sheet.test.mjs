@@ -165,6 +165,16 @@ describe("checkSheet against a catalog", () => {
     expect(check(lines, noGemini)).toEqual([]);
   });
 
+  test("only Interrogate accepts one explicit reviewer", () => {
+    const target = "codex/gpt-6.1-sol reasoningEffort=high";
+    expect(check(`${PANEL}: ${target}`)).toEqual([]);
+    expect(check(`${PANEL}: ${target}`, null)).toEqual([]);
+    expect(check(`${PANEL}: auto`)).toHaveLength(1);
+    expect(check(`${PANEL}: inherit-parent`)).toHaveLength(1);
+    expect(check(`${PANEL}: codex/missing`).join("\n")).toContain('does not list model "missing"');
+    expect(check(`arena runners: ${target}`)).toHaveLength(1);
+  });
+
   test("a panel on one family fails, whatever providers serve it", () => {
     expect(check(`${PANEL}: claudeAgent/claude-opus-5-5, codex_pool/claude-opus-5-5`)).toEqual([
       `${PANEL}: a panel needs at least two model families among its targets (inherit-parent does not count), got claude`,
