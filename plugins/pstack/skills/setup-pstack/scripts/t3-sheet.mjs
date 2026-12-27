@@ -69,9 +69,8 @@ export function parseSheet(markdown) {
 
 // Problems with a parsed sheet, for the role vocabulary of models.json (each
 // role with its `tier`, and the `alias` a released sheet may still use), its
-// tier defaults, and an `orchestrator_capabilities` catalog.
-// A role with no line runs on its tier's default, so that
-// default must dispatch here too.
+// tier defaults, and an `orchestrator_capabilities` catalog. An omitted role uses
+// its tier's default, which must also dispatch here.
 // A `retired` role's line is one a released sheet still carries and no skill
 // reads, so it passes unchecked until setup-pstack drops it.
 // With no catalog, as in the installer's doctor, only the grammar is checked.
@@ -120,10 +119,11 @@ export function checkSheet(sheet, { roles, defaults, catalog, retired = [] }) {
     }
     const targets = texts.map((t) => t.trim()).filter((t) => !INHERIT.includes(t));
     if (new Set(targets).size < targets.length) problems.push(`${key}: lists the same target twice`);
-    if (isList) {
+    if (isList && texts.length === 1) {
+      if (entries[0] === null) problems.push(`${key}: a single target must name a model`);
+    } else if (isList) {
       const families = panelFamilies(runnable);
-      const singleReviewer = canonical === "interrogate reviewers" && texts.length === 1 && runnable.length === 1;
-      if (!singleReviewer && families.size < 2) {
+      if (families.size < 2) {
         problems.push(
           `${key}: a panel needs at least two model families among its targets (inherit-parent does not count), got ${[...families].join(", ") || "none"}`,
         );
