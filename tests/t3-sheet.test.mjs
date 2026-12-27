@@ -165,7 +165,7 @@ describe("checkSheet against a catalog", () => {
     expect(check(lines, noGemini)).toEqual([]);
   });
 
-  test("a panel on one family fails, whatever providers serve it", () => {
+  test("a multi-entry panel on one family fails, whatever providers serve it", () => {
     expect(check(`${PANEL}: claudeAgent/claude-opus-5-5, codex_pool/claude-opus-5-5`)).toEqual([
       `${PANEL}: a panel needs at least two model families among its targets (inherit-parent does not count), got claude`,
     ]);
@@ -205,10 +205,19 @@ describe("checkSheet against a catalog", () => {
     expect(check("bug-fix: claudeAgent/claude-fable-5-1, grok/grok-4.7")).toEqual(["bug-fix: takes one entry, not a list"]);
   });
 
-  test("the cross-judge pool takes a list of two families, as a panel does", () => {
+  test.each([PANEL, "arena runners", "arena cross-judge pool"])("%s accepts one explicit target", (role) => {
+    const line = `${role}: codex/gpt-6.1-sol reasoningEffort=high`;
+    expect(check(line)).toEqual([]);
+    expect(check(line, null)).toEqual([]);
+    expect(check(`${role}: auto`)).toEqual([`${role}: a single target must name a model`]);
+    expect(check(`${role}: inherit-parent`)).toEqual([`${role}: a single target must name a model`]);
+    expect(check(`${role}: codex/missing`).join("\n")).toContain('does not list model "missing"');
+  });
+
+  test("a multi-entry judge pool still requires two families", () => {
     const pool = "arena cross-judge pool";
     expect(check(`${pool}: claudeAgent/claude-opus-5-5 effort=high, antigravity/gemini-4-carbon thought_level=high`)).toEqual([]);
-    expect(check(`${pool}: claudeAgent/claude-opus-5-5 effort=high`)).toEqual([
+    expect(check(`${pool}: claudeAgent/claude-opus-5-5, codex_pool/claude-opus-5-5`)).toEqual([
       `${pool}: a panel needs at least two model families among its targets (inherit-parent does not count), got claude`,
     ]);
   });
