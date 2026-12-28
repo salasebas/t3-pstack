@@ -78,7 +78,7 @@ Sheet syntax (checked by `plugins/pstack/skills/setup-pstack/scripts/t3-sheet.mj
 - Concrete entries take `<providerInstanceId>/<modelId>` plus optional space-separated `<optionId>=<value>` pairs. Parsing splits on the first `/`, keeping model IDs with `/` (like `opencode/opencode/deepseek-v4.1-flash-free`) whole. Instance IDs and options come from `orchestrator_capabilities` and vary by machine and provider: `effort` on Claude, `reasoningEffort` on Codex and Grok, `thought_level` on Antigravity, `agent` or `variant` on OpenCode.
 - `inherit-parent` (alias `auto`) takes no options and tells `delegate_task` to omit `target`, using the parent thread's model.
 - List roles (`arena runners`, `interrogate reviewers`, `arena cross-judge pool`) take one explicit target or comma-separated entries spanning at least two concrete model families with no duplicate concrete targets. A model's family is the first segment of the model ID's last `/` part (`claude`, `gpt`, `gemini`), except `claude-fable-*` is its own family (`claude-fable`). `inherit-parent` and `auto` do not count toward the two-family minimum, though each alias entry still takes a seat in `arena runners` and `interrogate reviewers`.
-- `session hook: on` or `session hook: off` on its own line toggles automatic routing in new T3 threads while keeping skills callable.
+- `session hook: on` or `session hook: off` on its own line toggles automatic routing in new T3 threads and in Claude Code's native subagents while keeping skills callable.
 
 The nine roles and shipped defaults live in `plugins/pstack/models.json`. Omitted roles use their skill defaults:
 

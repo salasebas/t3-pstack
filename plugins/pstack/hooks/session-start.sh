@@ -12,6 +12,16 @@ case "${1:-}" in
     reader="${CLAUDE_PLUGIN_ROOT}/skills/setup-pstack/scripts/read-sheet.sh"
     context="${CLAUDE_PLUGIN_ROOT}/hooks/session-start-context.md"
     ;;
+  claude-subagent)
+    # Claude Code runs SubagentStart, not SessionStart, for a subagent its
+    # Agent tool starts, and injects its context only from this JSON. The
+    # sheet's role lines stay out, because they are the chat's dispatch targets.
+    home_sheet="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/t3-pstack-models.md"
+    reader="${CLAUDE_PLUGIN_ROOT}/skills/setup-pstack/scripts/read-sheet.sh"
+    context="${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start-context.md"
+    reply_head='{"hookSpecificOutput":{"hookEventName":"SubagentStart","additionalContext":'
+    reply_tail='}}'
+    ;;
   codex)
     home_sheet="${CODEX_HOME:-$HOME/.codex}/t3-pstack-models.md"
     reader="${CLAUDE_PLUGIN_ROOT}/skills/setup-pstack/scripts/read-sheet.sh"
@@ -51,7 +61,7 @@ case "${1:-}" in
     context="$2/hooks/session-start-context.md"
     ;;
   *)
-    echo "session-start.sh: unknown runtime '${1:-}' (expected claude, codex, antigravity, devin, kiro, or opencode)" >&2
+    echo "session-start.sh: unknown runtime '${1:-}' (expected claude, claude-subagent, codex, antigravity, devin, kiro, or opencode)" >&2
     exit 2
     ;;
 esac
@@ -103,7 +113,7 @@ if [ -n "$reply_head" ]; then
   if $off; then
     echo '{}'
   else
-    sheet_lines | awk -v head="$reply_head" -v tail="$reply_tail" 'BEGIN { printf "%s\"", head }
+    { [ "$1" = claude-subagent ] || sheet_lines; } | awk -v head="$reply_head" -v tail="$reply_tail" 'BEGIN { printf "%s\"", head }
       { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "\\t"); gsub(/\r/, "\\r"); printf "%s\\n", $0 }
       END { print "\"" tail }' "$context" -
   fi

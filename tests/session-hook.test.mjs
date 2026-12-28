@@ -176,7 +176,7 @@ describe("SessionStart hook", () => {
       const r = runHook("claude", null, `"\${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh" ${arg}`);
       expect(r.status).not.toBe(0);
       expect(r.out).toBe("");
-      expect(r.err.trimEnd().split("\n")).toEqual([`session-start.sh: unknown runtime '${arg}' (expected claude, codex, antigravity, devin, kiro, or opencode)`]);
+      expect(r.err.trimEnd().split("\n")).toEqual([`session-start.sh: unknown runtime '${arg}' (expected claude, claude-subagent, codex, antigravity, devin, kiro, or opencode)`]);
     });
   }
 
@@ -206,6 +206,57 @@ describe("SessionStart hook", () => {
       }
     });
   }
+});
+
+describe("SubagentStart hook", () => {
+  const [{ matcher, hooks }] = JSON.parse(readFileSync(join(pluginRoot, "hooks/hooks.json"), "utf8")).hooks.SubagentStart;
+  const text = readFileSync(join(pluginRoot, "hooks/subagent-start-context.md"), "utf8");
+  const run = (sheet, host) => runHook("claude", sheet, hooks[0].command, host);
+
+  test.each([
+    ["general-purpose", true],
+    ["claude", true],
+    ["Explore", false],
+    ["claude-code-guide", false],
+    ["t3-pstack:poteto-agent", false],
+    ["t3-pstack:thermo-nuclear-review-subagent", false],
+  ])("matches %s: %p", (agent, matches) => {
+    expect(new RegExp(matcher).test(agent)).toBe(matches);
+  });
+
+  test("gives a subagent its own text, without the chat's mandate or the sheet's roles", () => {
+    const r = run("bug-fix: configured-model\n");
+    expect({ ...r, out: JSON.parse(r.out) }).toEqual({
+      status: 0,
+      out: { hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext: text } },
+      err: "",
+    });
+  });
+
+  test("injects nothing when the sheet turns the hook off", () => {
+    expect(run("session hook: off\n")).toEqual({ status: 0, out: "{}\n", err: "" });
+  });
+
+  test("injects nothing outside T3", () => {
+    expect(run(null, {})).toEqual({ status: 0, out: "{}\n", err: "" });
+  });
+
+  // Without this rule, poteto-mode's delegation steps fan out again (#21).
+  test("makes the subagent a leaf before it names poteto-mode", () => {
+    const [rule] = text.split("Invoke the `t3-pstack:poteto-mode`");
+    expect(rule).toContain("you are a leaf");
+    expect(rule).toContain("Never start another agent, with `Agent`, `delegate_task`, or any other tool, unless your parent's brief tells you to start that agent.");
+  });
+
+  // A subagent and a chat must agree on which work enters poteto-mode.
+  test("routes on the chat's criteria", () => {
+    const criteria = (context) => context.split("\n").filter((line) => line.startsWith("- "));
+    expect(criteria(text)).toHaveLength(3);
+    expect(criteria(text)).toEqual(criteria(mandate));
+    const smaller = (context) => context.match(/For smaller tasks, .*$/m)?.[0];
+    expect(smaller(text)).toBeDefined();
+    expect(smaller(text)).toBe(smaller(mandate));
+  });
 });
 
 // OpenCode's gate is the plugin's, per session (tests/opencode-plugin.test.mjs).

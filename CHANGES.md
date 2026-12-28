@@ -1,5 +1,11 @@
 # CHANGES
 
+## 3.2.0-personal.1 - Route Claude Code's native subagents to poteto-mode
+
+A subagent that Claude Code's `Agent` tool starts never got the routing text, because `SessionStart` does not run for it. A `SubagentStart` hook now gives `general-purpose` and `claude` subagents their own short text. It sends them to `poteto-mode` on the same criteria as a chat, and tells them to start no other agent unless their parent's brief says to, to avoid the fan-out of [#21](https://github.com/chhoumann/t3-pstack/issues/21). This is an instruction, not a block on the tool. The text leaves out the model sheet and the chat's delegation rules. Every other agent type is unchanged, and `session hook: off` turns this hook off too.
+
+`hooks/hooks.json` changes, so rerun the installer from this checkout, then open a new chat. Codex's hooks file is unchanged.
+
 ## 3.1.2 - Fix Codex cleanup when the marketplace is gone
 
 A marketplace refresh during `disable` could restore the plugin cache and leave `update` and `doctor` stuck. `disable` now removes the verified single-plugin Git marketplace before removing the plugin.
