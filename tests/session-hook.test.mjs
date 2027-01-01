@@ -348,3 +348,15 @@ describe("without a machine sheet, each host reads only its own home sheet", () 
     }
   });
 });
+
+test("Claude can discover hidden skills in T3 without enabling Poteto routing", () => {
+  const flag = { T3_PSTACK_SKILL_INDEX: "1" };
+  const sheet = "session hook: off\n";
+  const indexed = runHook("claude", sheet, undefined, { ...t3Env.claude, ...flag });
+  expect(indexed.status).toBe(0);
+  expect(indexed.out).toContain("technical-writing: ");
+  expect(indexed.out).not.toContain("poteto-mode: ");
+  expect(indexed.out).not.toContain(mandate);
+  expect(runHook("claude", sheet, undefined, flag).out).toBe("");
+  expect(runHook("codex", sheet, undefined, { ...t3Env.codex, ...flag }).out).toBe("");
+});
