@@ -464,9 +464,9 @@
       "rationale": "Tool actions: Dispatch (a rejected target falls back to another target of its family that orchestrator_capabilities lists)"
     },
     {
-      "pattern": "The judge is never from the parent's vendor, and Fable counts as Claude for that check, so use the first entry from another vendor.",
+      "pattern": "The judge is never from the parent's vendor, and Fable counts as Claude for that check, so",
       "files": "^skills/arena/SKILL\\.md$",
-      "replacement": "If the pool has exactly one entry and it names an explicit model, use it in a fresh session regardless of vendor. For a multi-entry pool, use the first entry from another vendor. Fable counts as Claude for that check.",
+      "replacement": "If the pool has exactly one entry and it names an explicit model, use it in a fresh session regardless of vendor. For a multi-entry pool, count Fable as Claude and",
       "rationale": "Honor the personal single-model exception for the judge role while keeping cross-vendor selection for multi-entry pools."
     },
     {
