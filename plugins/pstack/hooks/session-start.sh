@@ -124,3 +124,34 @@ elif ! $off; then
   fi
   sheet_lines
 fi
+
+if $t3 && [ "$1" = claude ] && [ "${T3_PSTACK_SKILL_INDEX:-}" = 1 ]; then
+  printf 'Read matching SKILL.md files with Read before the relevant step, including skills named by a workflow. This index alone does not authorize running workflows or spawning agents.\n'
+  for root in "$CLAUDE_PLUGIN_ROOT/skills" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"; do
+    [ -d "$root" ] || continue
+    printf 'Under %s/<name>/SKILL.md:\n' "$root"
+    set --
+    for file in "$root"/*/SKILL.md; do
+      [ -f "$file" ] && [ -r "$file" ] && set -- "$@" "$file"
+    done
+    [ "$#" -gt 0 ] || continue
+    awk '
+      { sub(/\r$/, "") }
+      FNR == 1 {
+        if ($0 != "---") nextfile
+        hidden = 0
+        description = ""
+        next
+      }
+      /^disable-model-invocation: true$/ { hidden = 1 }
+      /^description: / { description = substr($0, 14) }
+      /^---$/ {
+        if (hidden) {
+          n = split(FILENAME, path, "/")
+          print path[n-1] ": " substr(description, 1, 160)
+        }
+        nextfile
+      }
+    ' "$@"
+  done
+fi
