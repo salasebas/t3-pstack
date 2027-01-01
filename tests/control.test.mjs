@@ -1,6 +1,6 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -423,6 +423,38 @@ test("a link in the private copy is saved without copying its target", () => {
   expect(install("doctor").status).toBe(0);
 });
 
+// Node's cpSync throws on such a link and Bun's does not, so this runs the installer on Node.
+test("a link to a missing target in a copy is saved, and does not block update", () => {
+  const { install, data, settings } = fixture();
+  const config = join(antigravityProfile(settings, "agy"), "config");
+  expect(install("install").status).toBe(0);
+  const copies = [[join(data, "plugin"), data], [join(config, "plugins/t3-pstack"), config]];
+  for (const [copy] of copies) symlinkSync("missing", join(copy, "note"));
+  const result = install("update");
+  expect(result.status, `a broken link blocked update\n${result.stdout}`).toBe(0);
+  for (const [copy, backups] of copies) {
+    expect(lstatSync(join(copy, "note"), { throwIfNoEntry: false })).toBeUndefined();
+    const saved = readdirSync(backups).find((name) => name.startsWith("t3-pstack.saved-"));
+    expect(readlinkSync(join(backups, saved, "note"))).toBe("missing");
+  }
+  expect(install("doctor").status).toBe(0);
+});
+
+test.each(["directory", "link"])("disable leaves an Antigravity copy whose hooks.json is a %s for review", (kind) => {
+  const { install, path, settings } = fixture();
+  const copy = join(antigravityProfile(settings, "agy"), "config/plugins/t3-pstack");
+  expect(install("install").status).toBe(0);
+  const hooks = join(copy, "hooks.json");
+  cpSync(hooks, path("hooks.json"));
+  rmSync(hooks);
+  if (kind === "link") symlinkSync(path("hooks.json"), hooks);
+  else mkdirSync(hooks);
+  const result = install("disable");
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain(`${copy} has unknown ownership`);
+  expect(existsSync(hooks)).toBe(true);
+});
+
 test("status explains when the private copy changed", () => {
   const { install, data } = fixture();
   expect(install("install").status).toBe(0);
@@ -564,4 +596,83 @@ test("a stale shared copy is distinct from a broken OpenCode overlay", () => {
   expect(result.status).toBe(1);
   expect(result.stdout).toContain("OpenCode requires the verified private plugin");
   expect(JSON.parse(readFileSync(overlay, "utf8")).plugin).toBeUndefined();
+});
+
+// A run that changes only HOME still inherits the way to the account's real
+// folders, and T3's settings name more of them. Here `outside` stands for
+// those folders, and each codex or claude that starts records the home it
+// starts on.
+describe("a HOME that is not the account's own", () => {
+  function throwaway() {
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "outside-")));
+    roots.push(outside);
+    const real = (...parts) => join(outside, ...parts);
+    const named = { codex: [real("codex"), real("t3-codex")], claude: [real("claude"), real("t3-claude")], kiro: [real("kiro")] };
+    const env = {
+      T3CODE_HOME: real("t3"), XDG_CONFIG_HOME: real("xdg"), OPENCODE_CONFIG_DIR: real("opencode"),
+      CODEX_HOME: named.codex[0], CLAUDE_CONFIG_DIR: named.claude[0], KIRO_HOME: named.kiro[0],
+    };
+    const { path, install } = fixture(env);
+    const log = path("started");
+    for (const [bin, variable] of [["codex", "CODEX_HOME"], ["claude", "CLAUDE_CONFIG_DIR"]]) {
+      writeFileSync(path(".local/bin", bin), `#!/bin/sh\necho "$${variable}" >> '${log}'\nexit 1\n`, { mode: 0o755 });
+    }
+    for (const dir of [...Object.values(named).flat(), real("t3/userdata"), path(".codex"), path(".claude")]) mkdirSync(dir, { recursive: true });
+    writeFileSync(real("t3/userdata/settings.json"), JSON.stringify({ providerInstances: {
+      acct: { driver: "codex", config: { homePath: named.codex[1] } },
+      pool: { driver: "claudeAgent", config: { homePath: named.claude[1] } },
+    } }));
+    for (const dir of [real("xdg/opencode"), real("opencode")]) {
+      mkdirSync(join(dir, "plugins"), { recursive: true });
+      writeFileSync(join(dir, "plugins/t3-pstack.js"), `export { default } from ${JSON.stringify(pathToFileURL(join(dir, "t3-pstack/hooks/opencode.mjs")).href)};\n`);
+    }
+    writeFileSync(path(".claude/t3-pstack-models.md"), "bug-finder: inherit\n");
+    const files = () => readdirSync(outside, { recursive: true }).sort().map((file) => [file, lstatSync(real(file)).isFile() && readFileSync(real(file), "utf8")]);
+    const started = () => [...new Set(existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [])].sort();
+    return { env, real, named, path, install, files, started, antigravity: antigravityProfile(real("t3/userdata/settings.json"), "antigravity") };
+  }
+  const note = (stdout) => stdout.split("\n").filter((line) => line.startsWith("This run's home folder is not your account's."));
+
+  test.each(["install", "update", "enable", "doctor", "status", "disable"])("%s leaves every folder outside it alone, and names each in one line", (command) => {
+    const { real, named, path, install, files, started, antigravity } = throwaway();
+    const before = files();
+    const { stdout } = install(command);
+    expect(started().filter((dir) => dir.startsWith(real())), `${command} started a CLI on a home outside the throwaway HOME`).toEqual([]);
+    expect(files(), `${command} changed a folder outside the throwaway HOME`).toEqual(before);
+    expect(started()).toEqual([path(".claude"), path(".codex")]);
+    expect(note(stdout)).toHaveLength(1);
+    expect(note(stdout)[0].split("left alone: ")[1].split(", ").sort()).toEqual([
+      ...Object.entries(named).flatMap(([harness, dirs]) => dirs.map((dir) => `--${harness}-home ${dir}`)),
+      `Antigravity ${antigravity}`, `OpenCode ${real("opencode")}`, `OpenCode ${real("xdg/opencode")}`, `model sheet ${real("xdg/t3-pstack/models.md")}`,
+    ].sort());
+  });
+
+  test("a flag includes its folder, and a link inside the throwaway HOME does not", () => {
+    const { named, path, install, started } = throwaway();
+    rmSync(path(".claude"), { recursive: true });
+    symlinkSync(named.claude[1], path(".claude"));
+    const { stdout } = install("doctor", "--codex-home", named.codex[0]);
+    expect(started()).toEqual([path(".codex"), named.codex[0]].sort());
+    expect(note(stdout)[0]).not.toContain(named.codex[0]);
+    expect(note(stdout)[0]).toContain(`--codex-home ${named.codex[1]}`);
+    expect(note(stdout)[0]).toContain(`--claude-home ${path(".claude")}`);
+  });
+
+  // No test may run on the account's own home, so this names a fake one as it.
+  // null is a user without an account entry, as a container can run.
+  test.each(["own", "linked", null])("the account's own HOME (%s) still uses every folder outside it", (account) => {
+    const { env, real, named, path, install, started, antigravity } = throwaway();
+    symlinkSync(path(), path("link"));
+    const homedir = account && (account === "own" ? path() : path("link"));
+    writeFileSync(path("account.cjs"), `const os = require("node:os");\n` +
+      `os.userInfo = () => { ${homedir ? `return { homedir: ${JSON.stringify(homedir)} }` : 'throw new Error("no account entry")'}; };\n` +
+      `require("node:module").syncBuiltinESMExports();\n`);
+    env.NODE_OPTIONS = `--require ${path("account.cjs")}`;
+    const { stdout } = install("update");
+    expect(note(stdout)).toEqual([]);
+    expect(started()).toEqual([path(".claude"), path(".codex"), ...named.claude, ...named.codex].sort());
+    expect(existsSync(join(antigravity, "config/plugins/t3-pstack"))).toBe(true);
+    expect(existsSync(real("xdg/opencode/plugins/t3-pstack.js"))).toBe(false);
+    expect(readFileSync(real("xdg/t3-pstack/models.md"), "utf8")).toBe("bug-finder: inherit\n");
+  });
 });

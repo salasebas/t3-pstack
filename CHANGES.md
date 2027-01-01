@@ -1,5 +1,27 @@
 # CHANGES
 
+## 3.1.5 - Keep Antigravity and Kiro copies up to date
+
+- `update` and `doctor` now catch every changed file in Antigravity and Kiro copies, even when the version is the same ([#138](https://github.com/chhoumann/t3-pstack/issues/138)). Previously, a copy could stay out of date while `doctor` reported it as ok. `update` now overwrites your edits to shipped files in these copies right away, not only at the next version. If you added a file to an Antigravity copy, `doctor` fails until `update` moves it to a `t3-pstack.saved-<uuid>` folder and prints the path.
+- A folder in place of `hooks.json` in an Antigravity copy, or a broken link in an Antigravity or Claude Code copy, no longer blocks `update`.
+- When your model sheet names only the chat's own vendor, `show-me-your-work` skips its trail review and the reply now says `reviewed by none` and why. Previously, the agent could ask you what to do or pick a provider outside the sheet.
+- Correction to the 3.1.3 note: a chat can still miss the sheet and pick another provider. This happens most often, but not only, with `session hook: off`.
+
+Run `npx -y github:chhoumann/t3-pstack update`, restart provider servers, and open new T3 chats. The hooks files did not change, so no other step is needed.
+
+## 3.1.4 - Keep a run with a throwaway HOME out of your real folders
+
+Running the installer with a throwaway `HOME` could still change your real setup, because an inherited `T3CODE_HOME`, `XDG_CONFIG_HOME`, or `CODEX_HOME` led it there. When `HOME` is not your account's own home folder, every command, including `doctor` and `status`, now leaves folders outside it alone unless `--claude-home`, `--codex-home`, or `--kiro-home` names them. It leaves a model sheet outside it alone too. One line in the output lists what was left alone. Runs with your normal `HOME` work as before.
+
+Run `npx -y github:chhoumann/t3-pstack update`, restart provider servers, and open new T3 chats. The hooks files did not change, so no other step is needed.
+
+## 3.1.3 - Take reviewers from your model sheet
+
+- Second opinions, `show-me-your-work`'s trail review, and `no-prose`'s judge now take another vendor's model from your model sheet ([#131](https://github.com/chhoumann/t3-pstack/issues/131)). Previously, they could pick a provider you enabled in T3 Code but left out of the sheet, such as Codex. If the sheet names only the chat's own vendor, these optional steps are skipped and the reply says so. A required review stays blocked. With `session hook: off`, the agent can still miss the sheet and pick another provider.
+- Model sheets now accept Claude model IDs ending in `[1m]`, such as `claude-opus-5-6[1m]` ([#132](https://github.com/chhoumann/t3-pstack/issues/132)). Previously, `doctor` and `update` rejected them.
+
+Run `npx -y github:chhoumann/t3-pstack update`, restart provider servers, and open new T3 chats. The hooks files did not change, so no other step is needed.
+
 ## 3.1.2 - Fix Codex cleanup when the marketplace is gone
 
 A marketplace refresh during `disable` could restore the plugin cache and leave `update` and `doctor` stuck. `disable` now removes the verified single-plugin Git marketplace before removing the plugin.

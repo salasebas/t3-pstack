@@ -3,9 +3,9 @@
 // shape of a doctor check.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, chownSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, delimiter, dirname, extname, join, resolve } from "node:path";
+import { chmodSync, chownSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const PLUGIN_ID = "t3-pstack@t3-pstack";
 export const MARKETPLACE = "t3-pstack";
@@ -14,6 +14,41 @@ export const HOME_REPO = "chhoumann/t3-pstack";
 // `~`, `~/` and `~\` expand as T3 expands them (provider-core
 // pathExpansion.ts). `~user` does not.
 export const expandHome = (path, home) => (path === "~" ? home : /^~[/\\]/.test(path) ? join(home, path.slice(2)) : path);
+
+// The home folder of the account itself, whatever HOME or USERPROFILE says.
+// userInfo() throws for a user with no account entry, as a container can run.
+function accountHome() {
+  try {
+    return userInfo().homedir;
+  } catch {
+    return undefined;
+  }
+}
+
+// A path with its links resolved, also where its last folders do not exist
+// yet. `native` gives Windows and macOS paths the case the disk has.
+function realPath(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(realPath(parent), basename(path));
+  }
+}
+
+// Whether a run on `home` may use a path that no flag named. On the account's
+// own home, every one. On any other, such as a test's throwaway HOME, only
+// those inside it, because an inherited T3CODE_HOME, CODEX_HOME, or
+// XDG_CONFIG_HOME still leads to the account's real folders.
+export function ownFolders(home) {
+  const root = realPath(resolve(home));
+  const account = accountHome();
+  if (!account || realPath(account) === root) return () => true;
+  return (path) => {
+    const rel = relative(root, realPath(path));
+    return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  };
+}
 
 // A JSON file's text without the UTF-8 byte-order mark that PowerShell writes
 // and JSON.parse rejects.
@@ -241,6 +276,12 @@ export function preserveExtras(path, pluginRoot, backupDir, steps) {
     if (stat.isFile() && expected?.isFile()) return;
     if (stat.isDirectory() && expected?.isDirectory()) {
       for (const name of readdirSync(at)) save(join(at, name), join(source, name), join(dest, name));
+    } else if (stat.isSymbolicLink() && !existsSync(at)) {
+      // Node's cpSync throws on a link whose target is missing. On Windows an
+      // absolute one can be a junction, which needs no symlink privilege.
+      const target = readlinkSync(at);
+      mkdirSync(dirname(dest), { recursive: true });
+      symlinkSync(target, dest, isAbsolute(target) ? "junction" : "file");
     } else {
       cpSync(at, dest, { recursive: true, verbatimSymlinks: true });
     }
@@ -299,13 +340,15 @@ export const updated = (from, to, version) => (from === to ? `the marketplace ha
 // A doctor check. `warn` marks one that never fails the run.
 export const check = (name, ok, detail, fix, warn = false) => ({ name, ok, detail, ...(ok ? {} : { fix }), ...(warn && { warn }) });
 
-export function treeDigest(root) {
+export function treeDigest(root, generated) {
   root = realpathSync(root);
   const hash = createHash("sha256");
   function visit(path) {
     const stat = lstatSync(path);
     if (stat.isDirectory()) {
-      for (const name of readdirSync(path).sort()) visit(join(path, name));
+      for (const name of readdirSync(path).sort()) {
+        if (path !== root || name !== generated) visit(join(path, name));
+      }
     } else if (stat.isFile()) {
       hash.update(path.slice(root.length).replaceAll("\\", "/") + "\0" + stat.size + "\0");
       hash.update(readFileSync(path));
@@ -318,4 +361,17 @@ export function treeDigest(root) {
   }
   visit(root);
   return hash.digest("hex");
+}
+
+// Whether the copy at `path` holds the plugin's files and no others.
+// `generated` names the one file at its root that the installer writes itself,
+// which the caller checks. A link in the copy counts as a change.
+export function sameTree(path, pluginRoot, generated) {
+  const expected = treeDigest(pluginRoot, generated);
+  try {
+    return treeDigest(path, generated) === expected;
+  } catch (err) {
+    if (!err.symlink) throw err;
+    return false;
+  }
 }

@@ -55,6 +55,7 @@ On every run, the installer checks default homes (`~/.claude`, `~/.codex`, `${XD
 
 - **`T3CODE_HOME`:** Use the same `T3CODE_HOME` on every run so the installer reads the same `${T3CODE_HOME:-~/.t3}/userdata/settings.json`.
 - **Extra and hidden homes:** Pass `--claude-home <dir>`, `--codex-home <dir>`, or `--kiro-home <dir>` (repeatable) for extra, older, or hidden homes. If a T3 instance marks `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or `KIRO_HOME` as Sensitive, the installer reports `provider home unchecked (secret)` until you turn Sensitive off or pass the matching flag.
+- **Throwaway `HOME`:** When `HOME` (`USERPROFILE` on Windows) is not your account's own home folder, as in a test run, every command leaves folders and a model sheet outside it alone, whichever variable or T3 setting leads there. One line in the output lists them. Only the flags above include a folder.
 - **Codex shadow homes:** T3's auth overlay symlinks `config.toml`, `plugins`, and `skills` to the shared home. If a shadow home links only one of `config.toml` or `plugins`, `doctor` reports a partial shadow to fix before updating.
 - **Forks and `--source`:** Running `npx -y github:<owner>/t3-pstack <verb>` uses `<owner>/t3-pstack` automatically. A remote `--source <owner/repo|git URL>` selects the marketplace while plugin files still come from the installer package you ran. A local directory `--source ./t3-pstack` supplies both and needs no tag. Repeat `--source` on every command, and keep credentials, query strings, and fragments out of URLs or the installer rejects them.
 - **Diagnostic flags:** Pass `--catalog <file>` to check sheet targets against saved `orchestrator_capabilities` JSON, or `--json` for structured output.
@@ -85,7 +86,7 @@ The nine roles and shipped defaults live in `plugins/pstack/models.json`. Omitte
 - **Default tier** (`claudeAgent/claude-opus-5-5 effort=xhigh`): `feature, refactoring` (one role label), `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`.
 - **Fast tier** (`claudeAgent/claude-opus-5-5 effort=high`): `swarm workers`.
 - **Panels** (`claudeAgent/claude-fable-5-2 effort=high, claudeAgent/claude-opus-5-5 effort=high, antigravity/gemini-4-neon thought_level=xhigh`): `arena runners`, `interrogate reviewers`.
-- **Cross-judge pool** (`claudeAgent/claude-opus-5-5 effort=high, antigravity/gemini-4-neon thought_level=xhigh`): `arena cross-judge pool`. Arena uses a sole explicit judge directly. With multiple entries it picks the first judge from another vendor. Fable and Claude share one vendor, `inherit-parent` and `auto` never judge, and candidates never run simultaneously.
+- **Cross-judge pool** (`claudeAgent/claude-opus-5-5 effort=high, antigravity/gemini-4-neon thought_level=xhigh`): `arena cross-judge pool`. Arena uses a sole explicit judge directly. With multiple entries, Arena picks one judge from this ordered list using a vendor other than the parent thread's. When you have a sheet, second opinions, `show-me-your-work`'s trail review, and `no-prose`'s judge use the same pick. When a multi-entry list holds only the parent's vendor, the judge or review is skipped and the reply says so. Fable and Claude share one vendor, `inherit-parent` and `auto` never judge, and candidates never run simultaneously.
 
 Retired roles from older sheets pass `doctor` with a warning until `setup-pstack` drops them.
 
